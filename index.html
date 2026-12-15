@@ -79,7 +79,10 @@ nav button svg{width:24px;height:23px;flex:none}
 #price .gem{width:19px;height:18px;stroke:none}
 #msg{white-space:nowrap}
 #message{max-width:100%}
-#lang{font-weight:800}
+#lang{flex-direction:column;gap:1px;font-weight:800;line-height:1.05;font-size:clamp(12px,1.7dvh,16px)}
+#lang svg{width:clamp(17px,2.45dvh,23px);height:auto;stroke-width:1.9}
+#msg{transform:translateY(var(--guide-offset,0px))}
+.tools{transform:translateY(var(--button-offset,0px))}
 @media(max-width:380px){
  nav{gap:1px;padding-inline:4px}
  nav strong{width:27%}
@@ -225,6 +228,7 @@ main{--bannerH:clamp(40px,6.4dvh,66px)}
 @media (max-width:355px){nav>span{padding-inline:2px}}
 #dialogName:focus{outline:none}
 #level{min-height:48px;background:none;color:var(--y);justify-content:flex-start;text-align:left;line-height:inherit;letter-spacing:inherit;border-radius:9px}
+#level::after{content:"";flex:none;margin-left:.33em;border-left:.32em solid transparent;border-right:.32em solid transparent;border-top:.43em solid currentColor;transform:translateY(.05em)}
 #popup[data-page=difficulty]{background:var(--bg)}
 #popup[data-page=difficulty] #sheet{padding:14px;gap:12px}
 .course{--accent:#86df91;background:#2b2c2b;color:var(--paper);border-radius:17px;padding:15px 17px 17px;display:grid;gap:10px}
@@ -268,7 +272,7 @@ main{--bannerH:clamp(40px,6.4dvh,66px)}
 <div class="tools">
 <button id="mute"><svg viewBox="0 0 24 24"><path d="M3 9H7L12 5V19L7 15H3Z"/><path class="waves" d="M16 9Q19 12 16 15M19 6Q25 12 19 18"/><path class="cross" d="M16 10l5 5m0-5-5 5"/></svg></button>
 <button id="hint"><svg viewBox="0 0 24 24"><path d="M9 17C9 14 5 14 5 9a7 7 0 1 1 14 0c0 5-4 5-4 8ZM10 21h4"/></svg><span id="hintName"></span><b id="price"></b></button>
-<button id="lang"></button></div></footer>
+<button id="lang" aria-haspopup="dialog" aria-controls="popup"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4.2" ry="10"/><path d="M2 12h20"/></svg><span id="langCode"></span></button></div></footer>
 <a id="banner" target="_blank" rel="noopener noreferrer">
 <svg class="playIcon" viewBox="0 0 32 24" aria-hidden="true"><path fill="#f00" d="M16 1C4 1 3 1.6 1.9 3.8c-1.2 2.3-1.2 14.1 0 16.4C3 22.4 4 23 16 23s13-.6 14.1-2.8c1.2-2.3 1.2-14.1 0-16.4C29 1.6 28 1 16 1Z"/><path fill="white" d="M13 7v10l9-5z"/></svg>
 <span id="bannerLabel"><span id="challenge"></span> <span id="shorts"></span></span>
@@ -666,7 +670,7 @@ function labels(){
  $('shorts').textContent=textOf('banner')
  $('banner').setAttribute('aria-label',textOf('challenge')+' '+textOf('banner')+' · YouTube · '+textOf('newTab'))
  $('thumb').alt=textOf('preview')
- lang.textContent=({ko:'한',ja:'日','zh-Hans':'简','zh-Hant':'繁',th:'ไทย'})[locale]||locale.toUpperCase()
+ $('langCode').textContent=({ko:'한',ja:'日','zh-Hans':'简','zh-Hant':'繁',th:'ไทย'})[locale]||locale.toUpperCase()
  for(const [id,title] of Object.entries({lang:'language',mute:'sound',zoom:'enlarge',more:'settings',backUI:'back',closeUI:'close'})){
   $(id).title=textOf(title);$(id).setAttribute('aria-label',textOf(title))
  }
@@ -725,7 +729,7 @@ function start(restored,legacy=false){
  board.append(b);return b
  })
  if(!paidMatches())paid=null
- paint();save()
+ paint();save();centerTools()
 }
 function pick(i){
  if(locked||popup.open)return
@@ -784,6 +788,24 @@ $('balance').onclick=()=>show('shop')
 $('level').onclick=()=>{if(!locked&&!popup.open)show('difficulty')}
 $('zoom').onclick=()=>show('preview')
 $('banner').href=rules.support+'/shorts'
+// Keep the original board and banner in place. Reserve room for the tutorial
+// even after level three so the buttons stay put when the guide disappears.
+const footer=document.querySelector('footer'),toolsRow=footer.querySelector('.tools')
+function centerTools(){
+ const bounds=el=>el.getBoundingClientRect()
+ const sideBySide=getComputedStyle(footer.parentElement).display==='grid'
+ const top=bounds(sideBySide?$('zoom').parentElement:board.parentElement).bottom
+ const bottom=bounds($('banner')).top
+ const rowHeight=bounds(toolsRow).height,guideHeight=bounds($('msg')).height
+ const box=bounds(footer)
+ const original=box.bottom-rowHeight
+ const centered=(top+bottom-rowHeight)/2
+ const target=Math.min(original,Math.max(centered,top+guideHeight+5))
+ footer.style.setProperty('--button-offset',(target-original)+'px')
+ footer.style.setProperty('--guide-offset',((top+target-guideHeight)/2-box.top)+'px')
+}
+const toolLayout=new ResizeObserver(centerTools)
+for(const el of [footer.parentElement,footer,board.parentElement,$('zoom').parentElement,$('banner'),$('msg'),toolsRow])toolLayout.observe(el)
 resumeTier(currentStage().tier)
 setInterval(refreshDay,15000)
 function nextMidnight(){
